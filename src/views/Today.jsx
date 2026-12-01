@@ -153,12 +153,14 @@ export default function Today({ lang, week, targets, onGoPlan, session, plus, un
   // (rust/training-cyclus) — NOOIT het plantotaal, want dan is alles per definitie
   // "100% on point". Plantotaal blijft alleen de laatste fallback.
   const dayGoal = (() => {
-    if (day && day.goal && num(day.goal.kcal) > 0) return day.goal;
-    if (!targets) return null;
-    const hasCycle = targets.train && targets.rest && num(targets.trainingCount) > 0 && num(targets.trainingCount) < 7;
-    const g = hasCycle ? (day && day.train ? targets.train : targets.rest) : targets;
-    if (!g || !(num(g.kcal) > 0)) return null;
-    return { kcal: num(g.kcal), p: num(g.protein != null ? g.protein : g.p), c: num(g.carbs != null ? g.carbs : g.c), f: num(g.fat != null ? g.fat : g.f) };
+    // TARGETS EERST: day.goal van een geplaatste dag is de SOM van de maaltijden
+    // (zie dayToOverride), niet je echte doel — dus die mag nooit voorrang krijgen.
+    if (targets) {
+      const hasCycle = targets.train && targets.rest && num(targets.trainingCount) > 0 && num(targets.trainingCount) < 7;
+      const g = hasCycle ? (day && day.train ? targets.train : targets.rest) : targets;
+      if (g && num(g.kcal) > 0) return { kcal: num(g.kcal), p: num(g.protein != null ? g.protein : g.p), c: num(g.carbs != null ? g.carbs : g.c), f: num(g.fat != null ? g.fat : g.f) };
+    }
+    return null; // geen targets -> val verderop terug op het plantotaal
   })();
   const goal = dayGoal && num(dayGoal.kcal) > 0 ? num(dayGoal.kcal) : plannedTotal;
   const pct = goal ? consumed / goal : 0;
@@ -177,7 +179,7 @@ export default function Today({ lang, week, targets, onGoPlan, session, plus, un
   const R = (x) => Math.round(num(x));
   const remIdx = day ? day.m.map((m, i) => i).filter((i) => !eaten[i]) : [];
   const remKcal = remIdx.reduce((a, i) => a + num(day.m[i].kcal), 0);
-  const goalKcal = (day && day.goal && day.goal.kcal) || plannedTotal;
+  const goalKcal = goal; // echt dagdoel (uit targets), niet de plansom
   const projDiff = day ? Math.round((consumed + remKcal) - goalKcal) : 0; // >0 = koers boven doel
   const canRebalance = !!(plus && day && onRebalance && remIdx.length > 0 && Math.abs(projDiff) >= 60);
   const spillDates = isToday ? weekDatesFrom(d).filter((x) => x > d) : [];
